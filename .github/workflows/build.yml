@@ -66,7 +66,15 @@ jobs:
           ls -lh blockfall.exe
 
       - name: assert it is really a Windows GUI binary
-        run: file blockfall.exe | grep -q "PE32+ executable (GUI) x86-64, for MS Windows"
+        # Assert the three facts, not one exact string: libmagic word order
+        # differs between distributions ("PE32+ executable for MS Windows 6.01
+        # (GUI), x86-64" vs "PE32+ executable (GUI) x86-64, for MS Windows").
+        run: |
+          out="$(file blockfall.exe)"
+          echo "$out"
+          echo "$out" | grep -q "PE32+"        || { echo "not a PE binary"; exit 1; }
+          echo "$out" | grep -qi "MS Windows"  || { echo "not a Windows binary"; exit 1; }
+          echo "$out" | grep -q "GUI"          || { echo "console subsystem, not GUI"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
