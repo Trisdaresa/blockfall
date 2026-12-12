@@ -23,10 +23,24 @@ jobs:
           cache: true
       - name: gofmt check
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - name: vet
-        run: GOTOOLCHAIN=local go vet ./...
-      - name: test
-        run: GOTOOLCHAIN=local go test ./... -count=1 -v
+
+      # Vetted for the platform we ship. A host-target vet would compile
+      # Ebiten's GLFW for Linux and need X11 headers the runner lacks — and it
+      # would be checking a build nobody receives.
+      - name: vet (windows target)
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+          GOTOOLCHAIN: local
+        run: go vet ./...
+
+      # Only the pure-logic package: importing Ebiten initialises its UI layer,
+      # which panics without DISPLAY. Rules run headless here by design.
+      - name: test (headless rules)
+        env:
+          GOTOOLCHAIN: local
+        run: go test ./internal/... -count=1 -v
 
   windows:
     # Deliberately Linux: the whole point is that this cross-compiles.
